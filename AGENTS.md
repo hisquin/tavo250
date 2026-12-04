@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Keep every linked workspace destination as a named child of the managed authenticated layout; an empty pathless layout conflicts with the public homepage.
+- Reuse the existing authenticated workspace functions for private profiles, preferences, notes and pipeline changes so ownership remains enforced on every request.

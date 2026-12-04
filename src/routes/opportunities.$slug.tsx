@@ -1,0 +1,16 @@
+import { createFileRoute, notFound, Link } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { publicOptions, workspaceOptions } from '@/lib/tavo/queries';
+import { pageHead, formatDate, opportunityStatus } from '@/lib/tavo/rules';
+import { saveOpportunity, reportCorrection } from '@/lib/tavo/data.functions';
+import { PageHeading, SourceLink } from '@/components/tavo/common';
+import { Button } from '@/components/ui/button';
+import { useTavoAuth } from '@/components/tavo/auth-context';
+export const Route = createFileRoute('/opportunities/$slug')({ loader: async ({ context, params }) => { const data = await context.queryClient.ensureQueryData(publicOptions); const opportunity = data.opportunities.find(o => o.slug === params.slug); if (!opportunity) throw notFound(); return opportunity; }, head: ({ loaderData }) => pageHead(loaderData?.title ?? 'Opportunity not found', loaderData?.editorial_summary || 'Review a source-attributed business opportunity on TAVO.'), component: OpportunityDetail });
+function OpportunityDetail() {
+  const o = Route.useLoaderData(); const { user } = useTavoAuth(); const query = useQueryClient(); const [message, setMessage] = useState('');
+  const save = useMutation({ mutationFn: () => saveOpportunity({ data: { id: o.id, remove: false } }), onSuccess: () => query.invalidateQueries({ queryKey: workspaceOptions.queryKey }) });
+  const report = useMutation({ mutationFn: () => reportCorrection({ data: { id: o.id, message } }) });
+  return <><PageHeading eyebrow={o.category} title={o.title} description={o.issuing_organisation}/><section className="section"><div className="container-tavo prose-tavo"><p className="status">{opportunityStatus(o)}</p><p className="mt-5 whitespace-pre-wrap">{o.description}</p>{[['Eligibility',o.eligibility],['Requirements',o.requirements],['Required documents',o.required_documents],['Submission instructions',o.submission_instructions],['Closing date (CAT, UTC+2)',formatDate(o.closing_at)],['Source',o.source_name],['Source status',o.source_status],['Last checked',formatDate(o.last_checked_at)]].map(([label,value]) => <section key={label}><h2>{label}</h2><p className="whitespace-pre-wrap">{value || 'Not specified by the source'}</p></section>)}<SourceLink url={o.source_url}>Read original notice</SourceLink><div className="mt-8">{user ? <><Button disabled={save.isPending || save.isSuccess} onClick={() => save.mutate()}>{save.isSuccess ? 'Saved to your workspace' : 'Save opportunity'}</Button>{save.error && <p role="alert">{save.error.message}</p>}<form className="mt-8" onSubmit={e => { e.preventDefault(); report.mutate(); }}><div className="field"><label htmlFor="correction">Report incorrect or outdated information</label><textarea id="correction" required minLength={6} maxLength={2000} value={message} onChange={e => setMessage(e.target.value)}/></div><Button variant="outline" disabled={report.isPending}>Send correction</Button>{report.isSuccess && <p role="status">Correction submitted for review.</p>}{report.error && <p role="alert">{report.error.message}</p>}</form></> : <Button asChild variant="outline"><Link to="/sign-in">Sign in to save or report an issue</Link></Button>}</div></div></section></>;
+}
